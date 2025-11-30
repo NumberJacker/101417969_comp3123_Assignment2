@@ -1,76 +1,64 @@
 const express = require("express")
 const EmployeeModel = require("../models/employees");
+const { route } = require("./employees");
 
 const routes = express.Router()
 
-//Creates employee
-routes.post("/emp/employees", async (req, res) => {
-    const employeeData = req.body;
-    const newEmployeeModel = new EmployeeModel(employeeData);
-    const newEmployee = await newEmployeeModel.save();
-
-    res.status(201).send({
-        message: "Employee created successfully",
-        employee_id: newEmployee._id
-    });
-});
-
-//Gets all employees
-routes.get("/emp/employees", async (req, res) => {
-    const employees = await EmployeeModel.find({});
-    res.send({
-        message: "Employee list retrieved successfully",
-        data: employees
-    });
-});
-
-//Gets employee by ID
-routes.get("/emp/employees/:eid", async (req, res) => {
-    const empId = req.params.eid;
-    const employee = await EmployeeModel.findById(empId);
-    if (!employee) {
-        return res.status(404).send({
-            message: "Employee not found"
-        });
+routes.post("/employees", async (req, res) => {
+    try {
+        const employee = new EmployeeModel(req.body)
+        await employee.save()
+        res.status(201).send(employee)
+    } catch (error) {
+        res.status(400).send({ error: error.message })
     }
-    res.status(200).send({
-        message: "Employee retrieved successfully",
-        data: employee
-    });
-});
+})
 
-//Updates employee by ID
-routes.put("/emp/employees/:eid", async (req, res) => {
-    const empId = req.params.eid;
-    const updateData = req.body;
-
-    const updatedEmployee = await EmployeeModel.findByIdAndUpdate(empId, updateData, { new: true });
-    if (!updatedEmployee) {
-        return res.status(404).send({
-            message: "Employee not found"
-        });
+routes.get("/employees", async (req, res) => {
+    try {
+        const employees = await EmployeeModel.find({})
+        res.send(employees)
+    } catch (error) {
+        res.status(500).send({ error: error.message })
     }
-    res.status(200).send({
-        message: "Employee updated successfully",
-        data: updatedEmployee
-    });
-});
+})
 
-
-//Deletes employee by ID
-routes.delete("/emp/employees/:eid", async (req, res) => {
-    const empId = req.params.eid;
-    const deletedEmployee = await EmployeeModel.findByIdAndDelete(empId);
-    if (!deletedEmployee) {
-        return res.status(404).send({
-            message: "Employee not found"
-        });
+routes.get("/employees/:id", async (req, res) => {
+    try {
+        const employee = await EmployeeModel.findById(req.params.id)
+        if (!employee) {
+            return res.status(404).send({ error: "Employee not found" })
+        }
+        res.send(employee)
+    } catch (error) {
+        res.status(500).send({ error: error.message })
     }
-    res.status(200).send({
-        message: "Employee deleted successfully",
-        data: deletedEmployee
-    });
-});
+})
+
+routes.put("/employees/:id", async (req, res) => {
+    try {
+        const employee = await EmployeeModel.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true })
+        if (!employee) {
+            return res.status(404).send({ error: "Employee not found" })
+        }
+        await employee.save()
+        res.send(employee)
+    } catch (error) {
+        res.status(400).send({ error: error.message })
+    }
+})
+
+routes.delete("/employees/:id", async (req, res) => {
+    try {
+        const employee = await EmployeeModel.findByIdAndDelete(req.params.id)
+        if (!employee) {
+            return res.status(404).send({ error: "Employee not found" })
+        }
+        res.send(employee)
+    } catch (error) {
+        res.status(500).send({ error: error.message })
+    }
+})
 
 //Exports the routes
 module.exports = routes

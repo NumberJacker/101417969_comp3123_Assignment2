@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Employees</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f6fb; padding: 20px; }
+    .container { max-width: 1000px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+    h1 { margin-bottom: 16px; }
+    .actions { margin-bottom: 12px; display:flex; gap:12px; }
+    button { padding: 8px 14px; border-radius:6px; border: none; cursor: pointer; }
+    .refresh { background: #4f46e5; color: white; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e6e9ef; text-align: left; }
+    th { background: #f7f9fc; font-weight: 600; }
+    .empty { padding: 20px; text-align:center; color:#666; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>All Employees</h1>
+    <div class="actions">
+      <button class="refresh" id="refreshBtn">Refresh</button>
+    </div>
+
+    <div id="list">
+      <div class="empty">Loading employees…</div>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    async function fetchEmployees() {
+      const list = document.getElementById('list');
+      list.innerHTML = '<div class="empty">Loading employees…</div>';
+      try {
+        const res = await axios.get('/api/v1/employees');
+        const employees = res.data;
+        if (!Array.isArray(employees) || employees.length === 0) {
+          list.innerHTML = '<div class="empty">No employees found.</div>';
+          return;
+        }
+        let html = '<table><thead><tr>' +
+          '<th>First Name</th><th>Last Name</th><th>Email</th><th>Position</th><th>Salary</th><th>Actions</th>' +
+          '</tr></thead><tbody>';
+        function pick(obj, keys) {
+          for (const k of keys) {
+            if (obj && Object.prototype.hasOwnProperty.call(obj, k) && obj[k] != null) return obj[k];
+          }
+          return '';
+        }
+
+        for (const emp of employees) {
+          const first = pick(emp, ['first_name','firstName','firstname','first']);
+          const last = pick(emp, ['last_name','lastName','lastname','last']);
+          const email = pick(emp, ['email','Email']);
+          const position = pick(emp, ['position','Position']);
+          const salary = emp && (emp.salary != null ? emp.salary : pick(emp, ['salary','Salary']));
+
+          const id = emp && (emp._id || emp.id || '');
+          html += `<tr>` +
+            `<td>${escapeHtml(first)}</td>` +
+            `<td>${escapeHtml(last)}</td>` +
+            `<td>${escapeHtml(email)}</td>` +
+            `<td>${escapeHtml(position)}</td>` +
+            `<td>${escapeHtml(salary != null ? salary : '')}</td>` +
+            `<td>` +
+              `<button style="margin-right:8px;padding:6px 10px;background:#059669;color:#fff;border-radius:6px;border:none;cursor:pointer;" onclick="editEmployee('${id}')">Edit</button>` +
+              `<button style="padding:6px 10px;background:#dc2626;color:#fff;border-radius:6px;border:none;cursor:pointer;" onclick="deleteEmployee('${id}')">Delete</button>` +
+            `</td>` +
+            `</tr>`;
+        }
+        html += '</tbody></table>';
+        list.innerHTML = html;
+      } catch (err) {
+        console.error(err);
+        let msg = 'Failed to load employees';
+        if (err.response && err.response.data && err.response.data.error) msg = err.response.data.error;
+        list.innerHTML = '<div class="empty">Error: ' + escapeHtml(msg) + '</div>';
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', fetchEmployees);
+    fetchEmployees();
+
+    async function deleteEmployee(id) {
+      if (!id) { alert('Invalid employee id'); return; }
+      if (!confirm('Delete this employee? This action cannot be undone.')) return;
+      try {
+        await axios.delete('/api/v1/employees/' + id);
+        alert('Employee deleted');
+        fetchEmployees();
+      } catch (err) {
+        console.error(err);
+        let msg = 'Failed to delete employee';
+        if (err.response && err.response.data && err.response.data.error) msg = err.response.data.error;
+        alert(msg);
+      }
+    }
+
+    async function editEmployee(id) {
+      if (!id) { alert('Invalid employee id'); return; }
+      try {
+        const res = await axios.get('/api/v1/employees/' + id);
+        const emp = res.data;
+        const first = prompt('First name', emp.first_name || emp.firstName || emp.first || '');
+        if (first === null) return; // cancelled
+        const last = prompt('Last name', emp.last_name || emp.lastName || emp.last || '');
+        if (last === null) return;
+        const email = prompt('Email', emp.email || '');
+        if (email === null) return;
+        const position = prompt('Position', emp.position || '');
+        if (position === null) return;
+        const salaryRaw = prompt('Salary', emp.salary != null ? String(emp.salary) : '');
+        if (salaryRaw === null) return;
+        const salary = salaryRaw === '' ? null : Number(salaryRaw);
+
+        const payload = {
+          first_name: first,
+          last_name: last,
+          email: email,
+          position: position
+        };
+        if (salary !== null && !Number.isNaN(salary)) payload.salary = salary;
+
+        await axios.put('/api/v1/employees/' + id, payload);
+        alert('Employee updated');
+        fetchEmployees();
+      } catch (err) {
+        console.error(err);
+        let msg = 'Failed to update employee';
+        if (err.response && err.response.data && err.response.data.error) msg = err.response.data.error;
+        alert(msg);
+      }
+    }
+  </script>
+</body>
+</html>

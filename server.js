@@ -7,10 +7,11 @@ const app = express()
 
 //Creates a port and the database URL with the username and password filled in
 const SERVER_PORT = process.env.SERVER_PORT || 3001
-const DB_URL = "mongodb+srv://HenryWagner:Pokemon12x@nodecluster.2zthfu0.mongodb.net/comp3123_assignment1?retryWrites=true&w=majority&appName=NodeCluster"
+const DB_URL = "mongodb+srv://HenryWagner:Pokemon12x@nodecluster.2zthfu0.mongodb.net/comp3123_assignment_2?retryWrites=true&w=majority&appName=NodeCluster"
 
 app.use(express.json())
 app.use(express.urlencoded())
+app.use(express.static('./frontend'));
 
 
 //Connects server.js to the routes files
